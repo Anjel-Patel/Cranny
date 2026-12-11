@@ -24,9 +24,14 @@ struct NotchContainer: View {
     let activity: LiveActivityKind?
     @EnvironmentObject var settings: AppSettings
 
+    private var shape: NotchShape { NotchShape(top: layout.top, bottom: layout.bottom) }
+
     /// Bouncy when growing out of the notch; critically damped when shrinking back, so the
     /// shape never overshoots below the physical camera housing.
     private var layoutAnimation: Animation {
+        if model.settling && layout.appearance != .open {
+            return .spring(response: 0.36, dampingFraction: 1.0)
+        }
         switch layout.appearance {
         case .open, .peek, .hover:
             return .spring(response: 0.4, dampingFraction: 0.8)
@@ -40,14 +45,9 @@ struct NotchContainer: View {
             background
             content
         }
-        .modifier(NotchFrame(
-            width: layout.size.width,
-            height: layout.size.height,
-            top: layout.top,
-            bottom: layout.bottom,
-            minBodyWidth: model.hasPhysicalNotch ? model.closedSize.width : 0,
-            minHeight: model.hasPhysicalNotch ? model.physicalNotch.height : 0
-        ))
+        .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
+        .clipShape(shape)
+        .contentShape(shape)
         .shadow(color: .black.opacity(layout.appearance == .open ? 0.45 : 0), radius: 12, y: 6)
         .onTapGesture(perform: tapped)
         .contextMenu {
@@ -104,37 +104,6 @@ struct NotchContainer: View {
         } else if settings.nookEnabled {
             model.open(tab: .nook)
         }
-    }
-}
-
-/// Animates the notch's size and outline while enforcing a floor on notched screens, so even an
-/// interrupted spring can never dip below the physical camera housing.
-private struct NotchFrame: ViewModifier, Animatable {
-    var width: CGFloat
-    var height: CGFloat
-    var top: CGFloat
-    var bottom: CGFloat
-    let minBodyWidth: CGFloat
-    let minHeight: CGFloat
-
-    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(AnimatablePair(width, height), AnimatablePair(top, bottom)) }
-        set {
-            width = newValue.first.first
-            height = newValue.first.second
-            top = newValue.second.first
-            bottom = newValue.second.second
-        }
-    }
-
-    func body(content: Content) -> some View {
-        let clampedTop = max(0, top)
-        let clampedBottom = max(0, bottom)
-        let shape = NotchShape(top: clampedTop, bottom: clampedBottom)
-        content
-            .frame(width: max(width, minBodyWidth + 2 * clampedTop), height: max(height, minHeight), alignment: .top)
-            .clipShape(shape)
-            .contentShape(shape)
     }
 }
 
