@@ -85,8 +85,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         if window == nil { build() }
         if let pane { tabs?.selectedTabViewItemIndex = pane.rawValue }
         if let tabs { window?.title = tabs.tabViewItems[tabs.selectedTabViewItemIndex].label }
+        AppActivation.rememberPreviousApp()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        AppActivation.yieldIfNoRegularWindows(closing: notification.object as? NSWindow)
     }
 
     private func build() {
@@ -720,10 +725,37 @@ struct UpdateSection: View {
     }
 }
 
+// MARK: - Focus handoff
+
+/// Remembers which app was frontmost before Settings or Welcome activated Cranny, and hands
+/// focus back when the last regular window closes. Otherwise Cranny stays active with only its
+/// notch panel open, which tricks window managers like Rectangle into targeting the notch panel.
+@MainActor
+enum AppActivation {
+    private static var previousApp: NSRunningApplication?
+
+    static func rememberPreviousApp() {
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              front.bundleIdentifier != Bundle.main.bundleIdentifier
+        else { return }
+        previousApp = front
+    }
+
+    static func yieldIfNoRegularWindows(closing closed: NSWindow?) {
+        let otherVisible = NSApp.windows.contains { $0 !== closed && !($0 is NotchPanel) && $0.isVisible }
+        guard !otherVisible, NSApp.isActive else { return }
+        if let previous = previousApp, !previous.isTerminated {
+            NSApp.yieldActivation(to: previous)
+            previous.activate()
+        }
+        previousApp = nil
+    }
+}
+
 // MARK: - Welcome
 
 @MainActor
-final class WelcomeWindowController {
+final class WelcomeWindowController: NSObject, NSWindowDelegate {
     static let shared = WelcomeWindowController()
     private var window: NSWindow?
 
@@ -739,11 +771,17 @@ final class WelcomeWindowController {
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.center()
             self.window = window
         }
+        AppActivation.rememberPreviousApp()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        AppActivation.yieldIfNoRegularWindows(closing: notification.object as? NSWindow)
     }
 }
 

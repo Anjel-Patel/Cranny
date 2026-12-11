@@ -2,7 +2,14 @@ import AppKit
 import SwiftUI
 
 /// Borderless, transparent panel that sits above the menu bar and hosts the notch UI.
+///
+/// Once pinned to a frame by `NotchController`, external move and resize requests (for example
+/// from window managers using Accessibility, or AppKit clamping windows below the menu bar)
+/// are rejected so the notch never drifts away from the top of the screen.
 final class NotchPanel: NSPanel {
+    private(set) var pinnedFrame: NSRect?
+    private var applyingPin = false
+
     init(frame: NSRect) {
         super.init(
             contentRect: frame,
@@ -18,6 +25,9 @@ final class NotchPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         isMovable = false
         isMovableByWindowBackground = false
+        canHide = false
+        isExcludedFromWindowsMenu = true
+        isRestorable = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
@@ -27,6 +37,72 @@ final class NotchPanel: NSPanel {
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    /// The only way the panel should move or resize.
+    func pin(to frame: NSRect) {
+        pinnedFrame = frame
+        guard self.frame != frame else { return }
+        applyingPin = true
+        defer { applyingPin = false }
+        super.setFrame(frame, display: true)
+    }
+
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        pinnedFrame ?? frameRect
+    }
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        if !applyingPin, let pinnedFrame {
+            if self.frame != pinnedFrame { pin(to: pinnedFrame) }
+            return
+        }
+        super.setFrame(frameRect, display: flag)
+    }
+
+    override func setFrame(_ frameRect: NSRect, display displayFlag: Bool, animate animateFlag: Bool) {
+        if !applyingPin, let pinnedFrame {
+            if self.frame != pinnedFrame { pin(to: pinnedFrame) }
+            return
+        }
+        super.setFrame(frameRect, display: displayFlag, animate: animateFlag)
+    }
+
+    override func setFrameOrigin(_ point: NSPoint) {
+        if !applyingPin, let pinnedFrame {
+            if self.frame != pinnedFrame { pin(to: pinnedFrame) }
+            return
+        }
+        super.setFrameOrigin(point)
+    }
+
+    override func setFrameTopLeftPoint(_ point: NSPoint) {
+        if !applyingPin, let pinnedFrame {
+            if self.frame != pinnedFrame { pin(to: pinnedFrame) }
+            return
+        }
+        super.setFrameTopLeftPoint(point)
+    }
+
+    override func setAccessibilityFrame(_ value: NSRect) {}
+
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        if selector == #selector(NSAccessibilityProtocol.setAccessibilityFrame(_:)) { return false }
+        return super.isAccessibilitySelectorAllowed(selector)
+    }
+
+    // Window managers like Rectangle move windows through the legacy AXPosition attribute,
+    // which AppKit still reports as settable even when `isMovable` is false.
+    @available(*, deprecated)
+    override func accessibilityIsAttributeSettable(_ attribute: NSAccessibility.Attribute) -> Bool {
+        if attribute == .position || attribute == .size { return false }
+        return super.accessibilityIsAttributeSettable(attribute)
+    }
+
+    @available(*, deprecated)
+    override func accessibilitySetValue(_ value: Any?, forAttribute attribute: NSAccessibility.Attribute) {
+        if attribute == .position || attribute == .size { return }
+        super.accessibilitySetValue(value, forAttribute: attribute)
+    }
 }
 
 /// Hosting view that reacts to the first click even though the app never becomes active.
