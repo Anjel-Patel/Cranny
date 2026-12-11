@@ -61,8 +61,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if screens.isEmpty, let main = NSScreen.screens.first {
             screens = [main]
         }
-        let signature = screens.map { "\($0.displayID):\($0.frame):\($0.notchGeometry.hasNotch)" }.joined(separator: "|")
-        guard force || signature != screenSignature else { return }
+        let signature = screens.map {
+            let g = $0.notchGeometry
+            return "\($0.displayID):\($0.frame):\(g.hasNotch):\(g.size):\(g.midX):\($0.menuBarHeight)"
+        }.joined(separator: "|")
+        guard force || signature != screenSignature else {
+            NotchRegistry.controllers.forEach { $0.repinIfNeeded(reason: "screenParameters") }
+            return
+        }
         screenSignature = signature
         NotchRegistry.controllers.forEach { $0.tearDown() }
         NotchRegistry.controllers = screens.map { NotchController(screen: $0) }

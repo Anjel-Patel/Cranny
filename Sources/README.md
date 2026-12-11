@@ -56,6 +56,12 @@ When the notch appears it starts at the physical notch's exact size at full opac
 grows from there. When it goes away it shrinks back first (`NotchModel.settle()`), so it
 never shows as a translucent ghost.
 
+`NotchPanel` pins its frame and blocks external move/resize requests (including Accessibility
+writes from window managers like Rectangle), sets `canHide = false`, and re-verifies its
+position on move/resize notifications, wake, screen changes, hover and open. Closing Settings
+or Welcome hands activation back to the previous app so Cranny isn't left frontmost without a
+regular window.
+
 ### Now Playing
 
 Since macOS 15.4, only Apple-signed processes can read the system's Now Playing

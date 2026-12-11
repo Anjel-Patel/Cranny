@@ -17,6 +17,12 @@ final class NotchController {
     private let swipe = SwipeTracker()
     private var fullscreenTimer: Timer?
     private var workspaceObservers: [NSObjectProtocol] = []
+    private var windowObservers: [NSObjectProtocol] = []
+
+    /// The live `NSScreen` for this display, in case macOS replaced the object after a display change.
+    private var currentScreen: NSScreen {
+        NSScreen.screens.first { $0.displayID == displayID } ?? screen
+    }
 
     /// The live activity this screen shows right now (after the fullscreen setting).
     private var activity: LiveActivityKind? { model.visibleActivity(LiveActivityCenter.shared.current) }
@@ -60,29 +66,50 @@ final class NotchController {
             }
             .store(in: &bag)
         startFullscreenMonitoring()
+        let nc = NotificationCenter.default
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
+            windowObservers.append(nc.addObserver(forName: name, object: panel, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.repinIfNeeded(reason: name.rawValue) }
+            })
+        }
     }
 
     func tearDown() {
         openTask?.cancel(); peekTask?.cancel(); closeTask?.cancel()
         fullscreenTimer?.invalidate()
         workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        windowObservers.forEach(NotificationCenter.default.removeObserver)
+        workspaceObservers.removeAll()
+        windowObservers.removeAll()
         bag.removeAll()
         panel.orderOut(nil)
         panel.close()
     }
 
-    func layoutPanel() {
+    private func expectedPanelFrame() -> NSRect {
+        let current = currentScreen
         let maximum = model.maximumSize
-        let width = min(screen.frame.width, maximum.width + 80)
-        let height = min(screen.frame.height, maximum.height + 60)
-        let frame = NSRect(x: model.notchMidX - width / 2, y: screen.frame.maxY - height, width: width, height: height)
-        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        let width = min(current.frame.width, maximum.width + 80)
+        let height = min(current.frame.height, maximum.height + 60)
+        return NSRect(x: model.notchMidX - width / 2, y: current.frame.maxY - height, width: width, height: height)
+    }
+
+    func layoutPanel() {
+        panel.pin(to: expectedPanelFrame())
+    }
+
+    /// Self-corrects if the window server or another app ever moves or resizes the panel.
+    func repinIfNeeded(reason: String) {
+        let expected = expectedPanelFrame()
+        guard panel.frame != expected else { return }
+        Log.app.notice("Notch panel drifted (\(reason, privacy: .public)): \(NSStringFromRect(self.panel.frame), privacy: .public) -> \(NSStringFromRect(expected), privacy: .public)")
+        panel.pin(to: expected)
     }
 
     /// Current notch body (excluding the decorative ears) in screen coordinates.
     func notchRect() -> NSRect {
         let layout = model.layout(activity: activity)
-        return NSRect(x: model.notchMidX - layout.bodyWidth / 2, y: screen.frame.maxY - layout.height,
+        return NSRect(x: model.notchMidX - layout.bodyWidth / 2, y: currentScreen.frame.maxY - layout.height,
                       width: layout.bodyWidth, height: layout.height)
     }
 
@@ -106,7 +133,7 @@ final class NotchController {
         } else if activity == nil {
             // Only the camera housing (or handle) itself, so menu bar items beside it stay clickable.
             let closed = model.closedSize
-            zone = NSRect(x: model.notchMidX - closed.width / 2, y: screen.frame.maxY - closed.height - 4,
+            zone = NSRect(x: model.notchMidX - closed.width / 2, y: currentScreen.frame.maxY - closed.height - 4,
                           width: closed.width, height: closed.height + 10)
         } else {
             zone = NSRect(x: rect.minX, y: rect.minY - 4, width: rect.width, height: rect.height + 10)
@@ -138,6 +165,9 @@ final class NotchController {
                 MainActor.assumeIsolated { self?.refreshFullscreen() }
             })
         }
+        workspaceObservers.append(center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.repinIfNeeded(reason: "wake") }
+        })
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshFullscreen() }
         }
@@ -147,7 +177,7 @@ final class NotchController {
     }
 
     func refreshFullscreen() {
-        let app = FullscreenDetector.fullscreenApp(on: screen)
+        let app = FullscreenDetector.fullscreenApp(on: currentScreen)
         guard app != model.fullscreenApp else { return }
         Log.app.notice("Fullscreen on display \(self.displayID): \(app ?? "none", privacy: .public)")
         if activity != nil { model.settle() }
@@ -167,6 +197,7 @@ final class NotchController {
 
     private func setHovering(_ inside: Bool) {
         guard inside != model.hovering else { return }
+        if inside { repinIfNeeded(reason: "hover") }
         if !inside { model.settle() }
         model.hovering = inside
         openTask?.cancel(); openTask = nil
@@ -187,6 +218,7 @@ final class NotchController {
     // MARK: Open / close
 
     func open(tab: NotchTab?, viaDrag: Bool = false, pinned: Bool = false) {
+        repinIfNeeded(reason: "open")
         openTask?.cancel(); openTask = nil
         peekTask?.cancel(); peekTask = nil
         cancelClose()
