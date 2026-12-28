@@ -57,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let showEverywhere = AppSettings.shared.enableOnNonNotchScreens
         var screens = NSScreen.screens.filter { $0.notchGeometry.hasNotch || showEverywhere }
         // Macs without a notch (desktops, older or Intel MacBooks, a MacBook in clamshell mode)
-        // still get a handle on the main screen, so Cranny is never invisible.
+        // still get one on the main screen, so Cranny is always within reach.
         if screens.isEmpty, let main = NSScreen.screens.first {
             screens = [main]
         }

@@ -36,8 +36,9 @@ lo.cafe or NotchNook.
   have it open on hover.
 - Haptic feedback, an optional translucent background, notch width fine-tuning, and a
   demo mode for screen recordings.
-- Works on Macs without a notch too: a small handle at the top of the screen does the
-  same job. External displays can have one as well.
+- Works on Macs without a notch too: Cranny stays out of sight until you move the pointer
+  to the middle of the screen's top edge or a live activity comes up. External displays
+  can work the same way.
 
 ### Nook widgets
 
@@ -114,6 +115,7 @@ Cranny runs on macOS 14 Sonoma or later, on Apple silicon and Intel Macs.
 ## Getting started
 
 - Hover over the notch, then click it (or swipe down on the trackpad) to open the nook.
+  Without a notch, hover over the middle of the screen's top edge.
 - Drag a file onto the notch to keep it in the tray.
 - Open the Clipboard tab to reuse something you copied earlier.
 - For settings, click the gear in the open notch or right-click the notch.

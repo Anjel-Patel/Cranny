@@ -240,13 +240,9 @@ struct GeneralSettingsView: View {
 
             Section("Screens without a notch") {
                 LabeledToggle("Show on screens without a notch", isOn: $s.enableOnNonNotchScreens)
-                Caption("On a Mac without a notch, Cranny always shows the handle on the main screen.")
-                SliderRow(title: "Handle width", value: $s.handleWidth, range: 80...320, step: 2, unit: "pt")
-                    .disabled(!s.enableOnNonNotchScreens)
-                SliderRow(title: "Handle height", value: $s.handleHeight, range: 4...24, unit: "pt")
-                    .disabled(!s.enableOnNonNotchScreens)
-                LabeledToggle("Transparent handle", isOn: $s.transparentHandle)
-                    .disabled(!s.enableOnNonNotchScreens)
+                Caption("Move the pointer to the middle of the screen's top edge to bring Cranny out. On a Mac without a notch, this always works on the main screen.")
+                SliderRow(title: "Hot edge width", value: $s.handleWidth, range: 80...320, step: 2, unit: "pt")
+                    .disabled(!s.enableOnNonNotchScreens && detectedWidth > 0)
             }
 
             Section("Gestures") {
@@ -789,6 +785,9 @@ struct WelcomeView: View {
     let onStart: (Bool) -> Void
     @ViewState private var launchAtLogin = true
 
+    /// Without a notch nothing shows until the pointer gets there, so the first tip says where to go.
+    private var hasNotch: Bool { NSScreen.screens.contains { $0.notchGeometry.hasNotch } }
+
     private var importedFromNotchNook: Bool {
         UserDefaults(suiteName: "lo.cafe.NotchNook")?.string(forKey: "generalSettings") != nil
     }
@@ -805,7 +804,11 @@ struct WelcomeView: View {
                     .foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 12) {
-                feature("cursorarrow.motionlines", "Hover and click the notch", "Hover to wake it up, then click or swipe down to open the nook and its widgets.")
+                if hasNotch {
+                    feature("cursorarrow.motionlines", "Hover and click the notch", "Hover to wake it up, then click or swipe down to open the nook and its widgets.")
+                } else {
+                    feature("cursorarrow.motionlines", "Point at the top of the screen", "Move the pointer to the middle of the top edge to bring Cranny out, then click or swipe down to open the nook and its widgets.")
+                }
                 feature("tray.and.arrow.down.fill", "Drop files on it", "Drag files onto the notch to keep them in the tray, or drop them on AirDrop.")
                 feature("music.note", "Live activities", "See what's playing beside the notch. Swipe left or right over it to change songs.")
                 feature("gearshape.fill", "Make it yours", "Use the gear in the open notch to pick widgets, sizes and gestures.")

@@ -96,9 +96,8 @@ final class AppSettings: ObservableObject {
     @Published var notchWidthFineTune: Double = 0 { didSet { put("notchWidthFineTune", notchWidthFineTune) } }
     @Published var translucent = false { didSet { put("translucent", translucent) } }
     @Published var enableOnNonNotchScreens = false { didSet { put("enableOnNonNotchScreens", enableOnNonNotchScreens) } }
+    /// Width of the hot edge, and the handle it brings out, on screens without a notch.
     @Published var handleWidth: Double = 184 { didSet { put("handleWidth", handleWidth) } }
-    @Published var handleHeight: Double = 8 { didSet { put("handleHeight", handleHeight) } }
-    @Published var transparentHandle = false { didSet { put("transparentHandle", transparentHandle) } }
     @Published var demoMode = false { didSet { put("demoMode", demoMode) } }
     @Published var fullscreenBehavior: FullscreenBehavior = .hideWhileWatching {
         didSet { put("fullscreenBehavior", fullscreenBehavior.rawValue) }
@@ -190,8 +189,6 @@ final class AppSettings: ObservableObject {
         translucent = read("translucent", translucent)
         enableOnNonNotchScreens = read("enableOnNonNotchScreens", enableOnNonNotchScreens)
         handleWidth = read("handleWidth", handleWidth)
-        handleHeight = read("handleHeight", handleHeight)
-        transparentHandle = read("transparentHandle", transparentHandle)
         demoMode = read("demoMode", demoMode)
         fullscreenBehavior = FullscreenBehavior(rawValue: read("fullscreenBehavior", fullscreenBehavior.rawValue)) ?? .hideWhileWatching
 
@@ -256,8 +253,6 @@ final class AppSettings: ObservableObject {
         translucent = d.translucent
         enableOnNonNotchScreens = d.enableOnNonNotchScreens
         handleWidth = d.handleWidth
-        handleHeight = d.handleHeight
-        transparentHandle = d.transparentHandle
         demoMode = d.demoMode
         fullscreenBehavior = d.fullscreenBehavior
         allowGestures = d.allowGestures

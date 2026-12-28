@@ -56,6 +56,11 @@ When the notch appears it starts at the physical notch's exact size at full opac
 grows from there. When it goes away it shrinks back first (`NotchModel.settle()`), so it
 never shows as a translucent ghost.
 
+Screens without a notch get a hot edge instead. The closed shape has no height there, so
+nothing is drawn, and the pointer has to reach the top 4pt of the screen, within the width
+chosen in Settings, to wake it. A small handle then slides out and counts as the notch until
+the pointer leaves it. Live activities and the open notch grow out of the edge the same way.
+
 `NotchPanel` pins its frame and blocks external move/resize requests (including Accessibility
 writes from window managers like Rectangle), sets `canHide = false`, and re-verifies its
 position on move/resize notifications, wake, screen changes, hover and open. Closing Settings

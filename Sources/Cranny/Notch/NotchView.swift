@@ -58,8 +58,9 @@ struct NotchContainer: View {
         .animation(layoutAnimation, value: layout)
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: model.tab)
         // Deliberately outside the animations above: the shape appears at full opacity at the
-        // physical notch's exact size and grows from there, and only disappears after it has
-        // shrunk back onto the notch, so it never shows as a translucent ghost.
+        // physical notch's exact size (or flat against the screen's edge without one) and grows
+        // from there, and only disappears after it has shrunk back, so it never shows as a
+        // translucent ghost.
         .opacity(layout.appearance == .hidden ? 0 : 1)
     }
 
@@ -69,8 +70,6 @@ struct NotchContainer: View {
                 VisualEffectBlur()
                 Color.black.opacity(0.4)
             }
-        } else if !model.hasPhysicalNotch && settings.transparentHandle && layout.appearance == .idle {
-            Color.black.opacity(0.001)
         } else {
             Color.black
         }

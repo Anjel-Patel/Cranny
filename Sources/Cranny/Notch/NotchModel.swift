@@ -6,9 +6,9 @@ enum NotchRegion: Hashable { case calendar, tray, clipboard }
 enum NotchTab: String { case nook, tray, clipboard }
 
 enum NotchAppearance: Equatable {
-    /// Nothing drawn; only the physical notch is visible.
+    /// Nothing drawn; only the physical notch, if there is one, is visible.
     case hidden
-    /// The plain notch / handle shape.
+    /// The plain notch shape, which has no height on screens without a notch.
     case idle
     /// Pointer over the closed notch: slightly grown shape.
     case hover
@@ -79,12 +79,13 @@ final class NotchModel: ObservableObject {
 
     private var settings: AppSettings { AppSettings.shared }
 
-    /// Closed shape: the camera housing on notched screens, the handle elsewhere.
+    /// Closed shape: the camera housing on notched screens. Elsewhere it has no height, so nothing
+    /// shows until the pointer reaches that stretch of the screen's top edge.
     var closedSize: CGSize {
         if hasPhysicalNotch {
             return CGSize(width: max(60, physicalNotch.width + settings.notchWidthFineTune), height: physicalNotch.height)
         }
-        return CGSize(width: settings.handleWidth, height: settings.handleHeight)
+        return CGSize(width: settings.handleWidth, height: 0)
     }
 
     /// Height of the band that holds live activities and the open header: the notch on
@@ -115,7 +116,7 @@ final class NotchModel: ObservableObject {
             return peeking && settings.enableQuickPeek ? .peek : .activity
         }
         if hovering { return .hover }
-        if !hasPhysicalNotch || settings.demoMode || settling { return .idle }
+        if settings.demoMode || settling { return .idle }
         return .hidden
     }
 
@@ -165,13 +166,13 @@ final class NotchModel: ObservableObject {
         case .hidden, .idle:
             return hasPhysicalNotch
                 ? NotchLayout(appearance: a, bodyWidth: closed.width, height: closed.height, top: 6, bottom: 10)
-                : NotchLayout(appearance: a, bodyWidth: closed.width, height: closed.height, top: 3, bottom: closed.height / 2)
-        // With nothing showing, the drawn notch matches the camera notch (or the handle), so
-        // hovering grows it outward on every side.
+                : NotchLayout(appearance: a, bodyWidth: closed.width, height: closed.height, top: 4, bottom: 8)
+        // With nothing showing, the drawn notch matches the camera notch, so hovering grows it
+        // outward on every side. Without a notch, a small handle slides out of the screen's edge.
         case .hover:
             return hasPhysicalNotch
                 ? NotchLayout(appearance: a, bodyWidth: closed.width + 14, height: closed.height + 5, top: 7, bottom: 12)
-                : NotchLayout(appearance: a, bodyWidth: closed.width + 16, height: closed.height + 8, top: 4, bottom: (closed.height + 8) / 2)
+                : NotchLayout(appearance: a, bodyWidth: closed.width + 16, height: 16, top: 4, bottom: 8)
         // A live activity is already wider than the notch, so hovering only lowers it, and
         // Quick Peek keeps its width.
         case .activity:
