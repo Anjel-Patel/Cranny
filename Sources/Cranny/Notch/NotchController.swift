@@ -130,12 +130,14 @@ final class NotchController {
             zone = NSRect(x: rect.minX - 4, y: rect.minY - 6, width: rect.width + 8, height: rect.height + 12)
         } else if draggingContent {
             zone = NSRect(x: rect.minX - 50, y: rect.minY - 30, width: rect.width + 100, height: rect.height + 40)
-        } else if activity == nil {
-            // Only the camera housing (or handle) itself, so menu bar items beside it stay clickable.
+        } else if activity == nil && model.hasPhysicalNotch {
+            // Only the camera housing itself, so menu bar items beside it stay clickable.
             let closed = model.closedSize
             zone = NSRect(x: model.notchMidX - closed.width / 2, y: currentScreen.frame.maxY - closed.height - 4,
                           width: closed.width, height: closed.height + 10)
         } else {
+            // On a screen without a notch the closed shape has no height, which leaves a thin hot
+            // edge at the very top. Once the handle is out, all of it counts.
             zone = NSRect(x: rect.minX, y: rect.minY - 4, width: rect.width, height: rect.height + 10)
         }
         let inside = zone.contains(point)

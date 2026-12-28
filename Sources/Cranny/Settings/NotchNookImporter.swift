@@ -33,12 +33,8 @@ enum NotchNookImporter {
             if let v = bool(g, "enableOnNonNotchScreens") { s.enableOnNonNotchScreens = v }
             if let v = double(g, "notchWidthFineTune") { s.notchWidthFineTune = v }
             if let v = bool(g, "transluscent") { s.translucent = v }
-            if let v = bool(g, "transparentHandle") { s.transparentHandle = v }
             if let v = bool(g, "demoMode") { s.demoMode = v }
-            if let size = g["handleSize"] as? [NSNumber], size.count == 2 {
-                s.handleWidth = size[0].doubleValue
-                s.handleHeight = size[1].doubleValue
-            }
+            if let size = g["handleSize"] as? [NSNumber], size.count == 2 { s.handleWidth = size[0].doubleValue }
         }
 
         if let g = json("gestureControlSettings") {
